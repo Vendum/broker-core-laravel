@@ -6,6 +6,7 @@ use App\Domain\Repositories\WalletRepositoryInterface;
 use App\Domain\Services\ExchangeRateServiceInterface;
 use App\Domain\ValueObjects\Currency;
 use App\Domain\ValueObjects\Money;
+use App\Jobs\NotifyWalletUpdateJob;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 class ExchangeMoneyAction {
@@ -64,5 +65,10 @@ class ExchangeMoneyAction {
                 'idempotency_key' => $idempotencyKey . '_in'
             ]);
         });
+
+        NotifyWalletUpdateJob::dispatch(
+            $userId,
+            "Exchange of {$moneyFrom->amount} {$moneyFrom->currency->code} to {$currencyTo->code} successful!"
+        );
     }
 }
