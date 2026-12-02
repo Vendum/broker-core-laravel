@@ -6,6 +6,7 @@ use App\Domain\Repositories\WalletRepositoryInterface;
 use App\Domain\Services\ExchangeRateServiceInterface;
 use App\Domain\ValueObjects\Currency;
 use App\Domain\ValueObjects\Money;
+use App\Events\ExchangeCompleted;
 use App\Jobs\NotifyWalletUpdateJob;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -15,7 +16,10 @@ class ExchangeMoneyAction {
     }
 
     public function execute(int $userId, Money $moneyFrom, Currency $currencyTo, string $idempotencyKey): void {
-        DB::transaction(function () use ($userId, $moneyFrom, $currencyTo, $idempotencyKey) {
+
+        $moneyTo = null;
+
+        DB::transaction(function () use ($userId, $moneyFrom, $currencyTo, $idempotencyKey, &$moneyTo) {
 
             $existing = \App\Models\Transaction::where('idempotency_key', $idempotencyKey)->first();
 
@@ -66,9 +70,6 @@ class ExchangeMoneyAction {
             ]);
         });
 
-        NotifyWalletUpdateJob::dispatch(
-            $userId,
-            "Exchange of {$moneyFrom->amount} {$moneyFrom->currency->code} to {$currencyTo->code} successful!"
-        );
+        event(new ExchangeCompleted($userId, $moneyFrom, $moneyTo, $idempotencyKey));
     }
 }

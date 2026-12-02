@@ -1,7 +1,51 @@
 services:
+  app:
+    build: .
+    container_name: broker_app
+    volumes:
+      - .:/var/www
+    environment:
+      - DB_HOST=db
+      - REDIS_HOST=redis
+      - RABBITMQ_HOST=rabbitmq
+    depends_on:
+      - db
+      - redis
+      - rabbitmq
+
+  web:
+    image: nginx:alpine
+    container_name: broker_web
+    ports:
+      - "8000:80"
+    volumes:
+      - .:/var/www
+      - ./.docker/nginx/default.conf:/etc/nginx/conf.d/default.conf
+    depends_on:
+      - app
+
+  worker_analytics:
+    build: .
+    container_name: broker_worker_analytics
+    command: php artisan queue:work --queue=broker_analytics
+    volumes:
+      - .:/var/www
+    depends_on:
+      - app
+
+  worker_webhooks:
+    build: .
+    container_name: broker_worker_webhooks
+    command: php artisan queue:work --queue=broker_webhooks
+    volumes:
+      - .:/var/www
+    depends_on:
+      - app
+
+
   db:
     image: postgres:15-alpine
-    container_name: laravel_br_db
+    container_name: broker_db
     restart: always
     environment:
       POSTGRES_DB: laravel_br_db
@@ -10,11 +54,11 @@ services:
     ports:
       - "5433:5432"
     volumes:
-      - db_data_br:/var/lib/postgresql/data
+      - db_data:/var/lib/postgresql/data
 
   redis:
     image: redis:alpine
-    container_name: laravel_br_redis
+    container_name: broker_redis
     ports:
       - "5452:6379"
 
@@ -28,7 +72,7 @@ services:
 
   rabbitmq:
     image: rabbitmq:3-management-alpine
-    container_name: laravel_br_rabbitmq
+    container_name: broker_rabbitmq
     restart: always
     ports:
       - "5672:5672"
@@ -38,4 +82,4 @@ services:
       RABBITMQ_DEFAULT_PASS: guest
 
 volumes:
-  db_data_br:
+  db_data:
